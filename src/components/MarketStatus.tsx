@@ -44,7 +44,7 @@ export default function MarketStatus() {
     };
   }, []);
 
-  if (!now) return null;
+  if (!now) return <span className="hidden md:block w-[152px]" aria-hidden="true" />;
 
   return (
     <span className="hidden md:flex items-center gap-3 font-mono text-[11px]">

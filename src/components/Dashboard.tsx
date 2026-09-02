@@ -16,7 +16,7 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen flex flex-col">
-      {/* Header + ticker restano fissi insieme (52px + 36px = 88px) */}
+      {/* Header + ticker restano fissi insieme (52px + 36px = 88px; l'aside usa top-[104px] = 88px + 16px di respiro) */}
       <div className="sticky top-0 z-50">
         <Header lastUpdated={lastUpdated} isDemo={isDemo} />
         <TickerTape />

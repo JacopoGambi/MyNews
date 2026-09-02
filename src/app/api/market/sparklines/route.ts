@@ -14,6 +14,15 @@ let cache: { data: SparklineMap; timestamp: number } | null = null;
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
 
+async function fetchWithTimeout<T>(fn: () => Promise<T>, timeoutMs: number): Promise<T> {
+  return Promise.race([
+    fn(),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Fetch timeout')), timeoutMs)
+    ),
+  ]);
+}
+
 interface Quote {
   date: Date | null;
   close: number | null;
@@ -29,7 +38,7 @@ function sample(points: number[], target: number): number[] {
 // Ultima sessione di trading a 15 minuti (4 giorni indietro per coprire il weekend)
 async function fetchYahooSparkline(yahoo: string): Promise<number[]> {
   const period1 = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000);
-  const result = await yahooFinance.chart(yahoo, { period1, interval: '15m' });
+  const result = await fetchWithTimeout(() => yahooFinance.chart(yahoo, { period1, interval: '15m' }), 8000);
   const quotes = ((result.quotes || []) as Quote[]).filter(
     (q): q is { date: Date; close: number } => q.close != null && q.date != null
   );

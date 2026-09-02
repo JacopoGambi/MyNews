@@ -16,8 +16,10 @@ export default function MarketPanel() {
       <div className="flex items-center justify-between mb-3">
         <h2 id="market-heading" className="label-mono">Mercati</h2>
         <span className="font-mono text-[11px] text-fg-dim tabular-nums">
-          {marketData.length > 0 && `${marketData.length} asset`}
-          {lastUpdated && ` · agg. ${formatTime(lastUpdated)}`}
+          {[
+            marketData.length > 0 && `${marketData.length} asset`,
+            lastUpdated && `agg. ${formatTime(lastUpdated)}`,
+          ].filter(Boolean).join(' · ')}
         </span>
       </div>
 

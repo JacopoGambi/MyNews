@@ -66,7 +66,7 @@ export default function NewsCard({ news, isHero = false }: NewsCardProps) {
 
     return (
       <article className="group">
-        {hasUrl ? <a {...linkProps} className="block">{media}</a> : media}
+        {hasUrl ? <a {...linkProps} aria-hidden="true" tabIndex={-1} className="block">{media}</a> : media}
 
         <h2 className="text-[28px] sm:text-[32px] font-bold leading-tight mt-4 mb-3">
           {hasUrl ? (

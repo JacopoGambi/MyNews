@@ -28,3 +28,9 @@ Build ok, lint ok. Deploy: in attesa di ok utente.
 ## Riferimenti
 - Spec: `docs/superpowers/specs/2026-09-02-ui-remake-terminal-design.md`
 - Piano: `docs/superpowers/plans/2026-09-02-ui-remake-terminal.md`
+
+## Fix post-review finale
+- Modale grafico renderizzata via `createPortal` su `document.body` (era intrappolata nello stacking context dell'aside sticky → finiva sotto la hero news)
+- Timeout 8s sulle chiamate Yahoo `chart()` in `/api/market/sparklines`
+- A11y: link immagine hero `aria-hidden`, marquee in pausa anche su `:focus-within`, `role="marquee"` sul ticker, placeholder fisso per MarketStatus pre-mount
+- Nota build locale Windows: `npm run build` può richiedere `NEXT_TURBOPACK_EXPERIMENTAL_USE_SYSTEM_TLS_CERTS=1` per il download dei font Google (quirk TLS Turbopack); Vercel non ne ha bisogno

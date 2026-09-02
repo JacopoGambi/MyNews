@@ -82,7 +82,8 @@ body {
 .ticker-track {
   animation: marquee 60s linear infinite;
 }
-.ticker-track:hover {
+.ticker-track:hover,
+.ticker-track:focus-within {
   animation-play-state: paused;
 }
 

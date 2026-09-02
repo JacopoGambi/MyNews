@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import type { MarketItem } from '@/lib/types';
@@ -92,7 +93,11 @@ export default function MarketChartModal({ item, onClose }: MarketChartModalProp
     { label: 'Max', value: formatPrice(maxPrice, item.category) },
   ];
 
-  return (
+  // Il portale su document.body evita che la modale resti intrappolata nello stacking context
+  // creato dall'aside sticky (position: sticky genera un nuovo stacking context che copre lo z-index).
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onClick={onClose}>
       <div className="absolute inset-0 bg-bg/70 backdrop-blur-sm" />
 
@@ -232,6 +237,7 @@ export default function MarketChartModal({ item, onClose }: MarketChartModalProp
           ))}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

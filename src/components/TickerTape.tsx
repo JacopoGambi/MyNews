@@ -40,7 +40,7 @@ export default function TickerTape() {
 
   return (
     <>
-      <div className="h-9 border-b border-border bg-surface overflow-hidden" aria-label="Prezzi di mercato">
+      <div className="h-9 border-b border-border bg-surface overflow-hidden" role="marquee" aria-label="Prezzi di mercato">
         <div className="ticker-track flex w-max">
           {renderList(false)}
           {renderList(true)}
