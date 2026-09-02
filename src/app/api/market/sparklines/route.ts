@@ -34,9 +34,11 @@ async function fetchYahooSparkline(yahoo: string): Promise<number[]> {
     (q): q is { date: Date; close: number } => q.close != null && q.date != null
   );
   if (quotes.length === 0) return [];
-  const lastDay = new Date(quotes[quotes.length - 1].date).toDateString();
+  // Finestra di 24h dall'ultimo quote: per gli indici equivale all'ultima sessione,
+  // per futures e forex (quasi h24) evita il taglio a mezzanotte che lascerebbe 1-2 punti
+  const windowStart = quotes[quotes.length - 1].date.getTime() - 24 * 60 * 60 * 1000;
   return quotes
-    .filter((q) => new Date(q.date).toDateString() === lastDay)
+    .filter((q) => q.date.getTime() >= windowStart)
     .map((q) => q.close);
 }
 
