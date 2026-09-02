@@ -19,7 +19,7 @@
 - **Lint baseline (verificata):** `npm run lint` oggi riporta 2 errori pre-esistenti — `react-hooks/purity` in `NewsCard.tsx:43` (`Date.now()`) e `react-hooks/set-state-in-effect` in `MarketChartModal.tsx:63` (`fetchHistory(period)` chiama `setLoading` in modo sincrono) — più 3 warning (`no-img-element` ×2 in `NewsCard.tsx`, `no-unused-vars` `JUNK` in `api/news/route.ts:29`). "Lint verde" fino al Task 7 = nessun errore NUOVO oltre a quei 2. Task 8 elimina l'errore di `NewsCard`, Task 10 quello di `MarketChartModal`. Il warning in `api/news/route.ts` resta (file invariante, fuori scope).
 - **Regole React Compiler attive come `error`** (eslint-plugin-react-hooks 7): `set-state-in-effect` (niente `setState` sincrono nel corpo di `useEffect` — usare `setTimeout`/`setInterval` callback), `purity` (niente `Date.now()`/`Math.random()` chiamati durante il render di un componente — metterli in `src/lib/*` e importarli), `set-state-in-render` (setState nel render solo condizionale, pattern "adjust state on prop change"). Il codice nei task rispetta già queste regole: non "semplificarlo" reintroducendo setState sincroni negli effetti.
 - Solo dark mode. Nessun `shadow-*` su card/pannelli. Border radius 6px (`rounded-md`), 4px per badge (`rounded-sm`).
-- Token colore (valori esatti dallo spec): bg `#0a0c10`, surface `#11141a`, surface-2 `#171b23`, border `rgba(255,255,255,0.07)`, border-strong `rgba(255,255,255,0.14)`, fg `#e8ebf0`, fg-muted `#8a94a6`, fg-dim `#5c6675`, accent `#f5b323`, positive `#1fd18a`, negative `#f0443f`, skeleton `#1c212b`.
+- Token colore (valori esatti dallo spec): bg `#0a0c10`, surface `#11141a`, surface-2 `#171b23`, border `rgba(255,255,255,0.07)`, border-strong `rgba(255,255,255,0.14)`, fg `#e8ebf0`, fg-muted `#8a94a6`, fg-dim `#7a8496`, accent `#f5b323`, positive `#1fd18a`, negative `#f0443f`, skeleton `#1c212b`.
 - Nomi token Tailwind: `--color-fg*` (lo spec li chiama `--color-text*`; rinominati per evitare la classe `text-text`). Valori identici.
 - Font: `IBM Plex Sans` 400/500/600/700 e `IBM Plex Mono` 400/500/600 via `next/font/google`, variabili `--font-plex-sans` / `--font-plex-mono`, `display: 'swap'`.
 - Testi UI in italiano. Commenti nel codice in italiano (convenzione del repo).
@@ -83,7 +83,7 @@
   /* Testo */
   --color-fg: #e8ebf0;
   --color-fg-muted: #8a94a6;
-  --color-fg-dim: #5c6675;
+  --color-fg-dim: #7a8496;
   /* Semantici */
   --color-accent: #f5b323;
   --color-positive: #1fd18a;
