@@ -26,3 +26,6 @@ export interface ApiResponse<T> {
   isDemo: boolean;
   lastUpdated: string;
 }
+
+// Mappa simbolo interno → prezzi 1G ordinati cronologicamente (solo forma, nessuna valuta)
+export type SparklineMap = Record<string, number[]>;
