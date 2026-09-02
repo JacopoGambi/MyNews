@@ -17,13 +17,6 @@
   --color-negative: #f0443f;
   --color-skeleton: #1c212b;
 
-  /* ALIAS TEMPORANEI per i vecchi componenti — rimuovere in Task 11 */
-  --color-main-bg: #0a0c10;
-  --color-card-bg: #11141a;
-  --color-border-color: rgba(255, 255, 255, 0.07);
-  --color-foreground: #e8ebf0;
-  --color-muted: #8a94a6;
-
   /* Font (variabili iniettate da next/font in layout.tsx) */
   --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;

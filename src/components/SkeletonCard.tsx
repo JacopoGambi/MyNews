@@ -63,6 +63,3 @@ export function SkeletonTicker() {
     </div>
   );
 }
-
-// ALIAS TEMPORANEO per TopNews/NewsByCategory — rimuovere in Task 11
-export const SkeletonNewsCard = SkeletonNewsRow;
