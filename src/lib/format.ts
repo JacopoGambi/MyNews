@@ -2,13 +2,10 @@ import type { MarketItem } from './types';
 
 type Category = MarketItem['category'];
 
-// Prezzo in EUR; le valute sono rapporti a 4 decimali senza simbolo
+// Prezzo in EUR con separatori italiani (€6.614,74); le valute sono rapporti a 4 decimali senza simbolo
 export function formatPrice(price: number, category: Category): string {
   if (category === 'currency') return price.toFixed(4);
-  const formatted = price >= 10000
-    ? price.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : price.toFixed(2);
-  return `€${formatted}`;
+  return `€${price.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function formatPercent(value: number): string {
