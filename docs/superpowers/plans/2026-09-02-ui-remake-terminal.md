@@ -16,7 +16,7 @@
 - Non modificare `src/app/api/news/route.ts`, `src/app/api/market/history/route.ts`, `src/hooks/useMarketData.ts`, `src/hooks/useNews.ts`, `src/lib/mockData.ts`, `src/lib/api.ts`.
 - `src/app/api/market/route.ts` cambia SOLO per importare le mappe simboli da `src/lib/marketSymbols.ts` (Task 2).
 - Nessuna test suite nel progetto: la verifica di ogni task è `npx tsc --noEmit` + `npm run lint` verdi. Non introdurre framework di test.
-- **Lint baseline:** `npm run lint` oggi riporta 2 errori pre-esistenti `react-hooks/purity` (`Date.now()` dentro `NewsCard.tsx`) + warning `no-img-element`. Fino al Task 8 (che riscrive `NewsCard`) "lint verde" significa: nessun errore NUOVO oltre a quei 2. Dal Task 8 in poi: zero errori.
+- **Lint baseline (verificata):** `npm run lint` oggi riporta 2 errori pre-esistenti — `react-hooks/purity` in `NewsCard.tsx:43` (`Date.now()`) e `react-hooks/set-state-in-effect` in `MarketChartModal.tsx:63` (`fetchHistory(period)` chiama `setLoading` in modo sincrono) — più 3 warning (`no-img-element` ×2 in `NewsCard.tsx`, `no-unused-vars` `JUNK` in `api/news/route.ts:29`). "Lint verde" fino al Task 7 = nessun errore NUOVO oltre a quei 2. Task 8 elimina l'errore di `NewsCard`, Task 10 quello di `MarketChartModal`. Il warning in `api/news/route.ts` resta (file invariante, fuori scope).
 - **Regole React Compiler attive come `error`** (eslint-plugin-react-hooks 7): `set-state-in-effect` (niente `setState` sincrono nel corpo di `useEffect` — usare `setTimeout`/`setInterval` callback), `purity` (niente `Date.now()`/`Math.random()` chiamati durante il render di un componente — metterli in `src/lib/*` e importarli), `set-state-in-render` (setState nel render solo condizionale, pattern "adjust state on prop change"). Il codice nei task rispetta già queste regole: non "semplificarlo" reintroducendo setState sincroni negli effetti.
 - Solo dark mode. Nessun `shadow-*` su card/pannelli. Border radius 6px (`rounded-md`), 4px per badge (`rounded-sm`).
 - Token colore (valori esatti dallo spec): bg `#0a0c10`, surface `#11141a`, surface-2 `#171b23`, border `rgba(255,255,255,0.07)`, border-strong `rgba(255,255,255,0.14)`, fg `#e8ebf0`, fg-muted `#8a94a6`, fg-dim `#5c6675`, accent `#f5b323`, positive `#1fd18a`, negative `#f0443f`, skeleton `#1c212b`.
@@ -1555,7 +1555,7 @@ git commit -m "feat(ui): NewsFeed unificato con hero e tabs filtro"
 
 ```tsx
 'use client';
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { X, TrendingUp, TrendingDown, Minus } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import type { MarketItem } from '@/lib/types';
@@ -1592,25 +1592,32 @@ function formatDateLabel(iso: string, period: Period): string {
 
 export default function MarketChartModal({ item, onClose }: MarketChartModalProps) {
   const [period, setPeriod] = useState<Period>('1D');
-  const [data, setData] = useState<HistoryPoint[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Risultato taggato col periodo richiesto: `loading` = il risultato non corrisponde ancora al periodo attivo.
+  // Nessun setState sincrono nell'effetto (regola react-hooks/set-state-in-effect): si aggiorna solo dopo l'await.
+  const [result, setResult] = useState<{ period: Period; data: HistoryPoint[] } | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  const fetchHistory = useCallback(async (p: Period) => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/market/history?symbol=${encodeURIComponent(item.symbol)}&period=${p}`);
-      const json = await res.json();
-      setData(json.data || []);
-    } catch {
-      setData([]);
-    }
-    setLoading(false);
-  }, [item.symbol]);
-
   useEffect(() => {
-    fetchHistory(period);
-  }, [period, fetchHistory]);
+    let cancelled = false;
+    const load = async () => {
+      let points: HistoryPoint[] = [];
+      try {
+        const res = await fetch(`/api/market/history?symbol=${encodeURIComponent(item.symbol)}&period=${period}`);
+        const json = await res.json();
+        points = json.data || [];
+      } catch {
+        points = [];
+      }
+      if (!cancelled) setResult({ period, data: points });
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [period, item.symbol]);
+
+  const loading = result?.period !== period;
+  const data = result?.data ?? [];
 
   // Focus iniziale sul bottone chiudi + Escape per chiudere
   useEffect(() => {
