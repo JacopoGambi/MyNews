@@ -2,41 +2,13 @@ import { NextResponse } from 'next/server';
 import YahooFinance from 'yahoo-finance2';
 import { mockMarketData } from '@/lib/mockData';
 import type { MarketItem, ApiResponse } from '@/lib/types';
+import { YAHOO_SYMBOLS, CRYPTO_IDS } from '@/lib/marketSymbols';
 
 const yahooFinance = new YahooFinance({ suppressNotices: ['yahooSurvey'] });
 
 // Cache in-memory per ridurre chiamate e evitare rate limiting
 let cachedData: { data: MarketItem[]; timestamp: number } | null = null;
 const CACHE_TTL = 45_000; // 45 secondi
-
-// Simboli Yahoo Finance (indici, materie prime, valute) — quotati in USD o valuta locale
-const YAHOO_SYMBOLS: Array<{
-  yahoo: string;
-  symbol: string;
-  name: string;
-  category: MarketItem['category'];
-  needsConversion: boolean; // true = prezzo in USD, convertire in EUR
-}> = [
-  // Indici — quotati nella propria valuta
-  { yahoo: '^GSPC', symbol: 'SPX', name: 'S&P 500', category: 'index', needsConversion: true },
-  { yahoo: '^IXIC', symbol: 'IXIC', name: 'NASDAQ', category: 'index', needsConversion: true },
-  { yahoo: 'FTSEMIB.MI', symbol: 'FTSEMIB', name: 'FTSE MIB', category: 'index', needsConversion: false }, // già in EUR
-  { yahoo: '^GDAXI', symbol: 'GDAXI', name: 'DAX', category: 'index', needsConversion: false }, // già in EUR
-  { yahoo: '^N225', symbol: 'N225', name: 'Nikkei 225', category: 'index', needsConversion: true }, // JPY, convertiamo via USD
-  // Materie prime — quotate in USD
-  { yahoo: 'GC=F', symbol: 'GC=F', name: 'Oro', category: 'commodity', needsConversion: true },
-  { yahoo: 'CL=F', symbol: 'CL=F', name: 'Petrolio WTI', category: 'commodity', needsConversion: true },
-  { yahoo: 'SI=F', symbol: 'SI=F', name: 'Argento', category: 'commodity', needsConversion: true },
-  // Valute — rapporti, non convertire
-  { yahoo: 'EURUSD=X', symbol: 'EURUSD', name: 'EUR/USD', category: 'currency', needsConversion: false },
-  { yahoo: 'EURGBP=X', symbol: 'EURGBP', name: 'EUR/GBP', category: 'currency', needsConversion: false },
-];
-
-// Crypto — le prendiamo da CoinGecko direttamente in EUR
-const CRYPTO_IDS: Array<{ id: string; symbol: string; name: string }> = [
-  { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin' },
-  { id: 'ethereum', symbol: 'ETH', name: 'Ethereum' },
-];
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;

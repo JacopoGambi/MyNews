@@ -48,7 +48,7 @@ Tutti i token vivono in `src/app/globals.css` dentro `@theme inline` (Tailwind 4
 | `--color-border-strong` | `rgba(255,255,255,0.14)` | focus/hover bordo |
 | `--color-text` | `#e8ebf0` | testo primario |
 | `--color-text-muted` | `#8a94a6` | testo secondario |
-| `--color-text-dim` | `#5c6675` | label, timestamp, meta |
+| `--color-text-dim` | `#7a8496` | label, timestamp, meta (alzato da #5c6675 per contrasto AA 4.9:1) |
 | `--color-accent` | `#f5b323` | ambra — stato attivo, focus ring, LIVE dot |
 | `--color-positive` | `#1fd18a` | variazioni positive |
 | `--color-negative` | `#f0443f` | variazioni negative |
@@ -87,7 +87,10 @@ hairline e differenza di superficie.
   ~60s lineare, `animation-play-state: paused` on hover
 - Flash prezzo: quando `price` cambia rispetto al render precedente, la cella
   riceve classe `flash-up` / `flash-down` (sfondo positive/negative al 15% che
-  decade in 800ms). Implementato con `useEffect` + `usePrevious`.
+  decade in 800ms). Implementato in `usePriceFlash` col pattern React "adjust
+  state on prop change" (setState condizionale nel render) + timeout in effetto:
+  la regola lint `react-hooks/set-state-in-effect` vieta setState sincroni negli
+  effetti.
 - Fade-in sezioni al mount (`animate-fade-in` esistente, 300ms)
 - Tutte le animazioni disabilitate sotto `@media (prefers-reduced-motion: reduce)`
 
@@ -205,6 +208,9 @@ Variante **standard**:
 - Grafico recharts: stroke positive/negative, gradiente 0.25→0, griglia
   orizzontale hairline `strokeDasharray 2 4`
 - `aria-modal`, focus sul bottone chiudi all'apertura, Escape chiude (già c'è)
+- Renderizzata via `createPortal` su `document.body`: l'aside sticky crea uno
+  stacking context, quindi una modale `fixed` renderizzata al suo interno
+  finirebbe sotto la colonna notizie (bug emerso nel controllo visivo)
 
 ### 5.11 `SkeletonCard.tsx`
 

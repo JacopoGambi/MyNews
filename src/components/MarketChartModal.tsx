@@ -1,10 +1,11 @@
 'use client';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import {
-  AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
-} from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import type { MarketItem } from '@/lib/types';
+import { formatPrice, formatPercent, formatChange } from '@/lib/format';
+import { CATEGORY_LABELS } from '@/lib/marketSymbols';
 
 type Period = '1D' | '1W' | '1M' | '3M' | '1Y';
 
@@ -18,13 +19,13 @@ interface MarketChartModalProps {
   onClose: () => void;
 }
 
-const periodLabels: Record<Period, string> = {
-  '1D': '1G', '1W': '1S', '1M': '1M', '3M': '3M', '1Y': '1A',
-};
-
-const categoryLabels: Record<MarketItem['category'], string> = {
-  index: 'Indice', commodity: 'Materia Prima', crypto: 'Crypto', currency: 'Valuta',
-};
+const PERIODS: Array<{ value: Period; label: string }> = [
+  { value: '1D', label: '1G' },
+  { value: '1W', label: '1S' },
+  { value: '1M', label: '1M' },
+  { value: '3M', label: '3M' },
+  { value: '1Y', label: '1A' },
+];
 
 function formatDateLabel(iso: string, period: Period): string {
   const d = new Date(iso);
@@ -34,124 +35,136 @@ function formatDateLabel(iso: string, period: Period): string {
   return d.toLocaleDateString('it-IT', { month: 'short', year: '2-digit' });
 }
 
-function formatPrice(price: number, category: MarketItem['category']): string {
-  if (category === 'currency') return price.toFixed(4);
-  const formatted = price >= 10000
-    ? price.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-    : price.toFixed(2);
-  return `€${formatted}`;
-}
-
 export default function MarketChartModal({ item, onClose }: MarketChartModalProps) {
   const [period, setPeriod] = useState<Period>('1D');
-  const [data, setData] = useState<HistoryPoint[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const fetchHistory = useCallback(async (p: Period) => {
-    setLoading(true);
-    try {
-      const res = await fetch(`/api/market/history?symbol=${encodeURIComponent(item.symbol)}&period=${p}`);
-      const json = await res.json();
-      setData(json.data || []);
-    } catch {
-      setData([]);
-    }
-    setLoading(false);
-  }, [item.symbol]);
+  // Risultato taggato col periodo richiesto: `loading` = il risultato non corrisponde ancora al periodo attivo.
+  // Nessun setState sincrono nell'effetto (regola react-hooks/set-state-in-effect): si aggiorna solo dopo l'await.
+  const [result, setResult] = useState<{ period: Period; data: HistoryPoint[] } | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    fetchHistory(period);
-  }, [period, fetchHistory]);
+    let cancelled = false;
+    const load = async () => {
+      let points: HistoryPoint[] = [];
+      try {
+        const res = await fetch(`/api/market/history?symbol=${encodeURIComponent(item.symbol)}&period=${period}`);
+        const json = await res.json();
+        points = json.data || [];
+      } catch {
+        points = [];
+      }
+      if (!cancelled) setResult({ period, data: points });
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [period, item.symbol]);
 
-  // Close on Escape
+  const loading = result?.period !== period;
+  const data = result?.data ?? [];
+
+  // Focus iniziale sul bottone chiudi + Escape per chiudere
   useEffect(() => {
+    closeRef.current?.focus();
     const handleKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [onClose]);
 
-  // Calcola variazione dal primo all'ultimo punto del periodo
-  const firstPrice = data.length > 0 ? data[0].price : item.price;
-  const lastPrice = data.length > 0 ? data[data.length - 1].price : item.price;
+  const prices = data.map((d) => d.price);
+  const firstPrice = prices[0] ?? item.price;
+  const lastPrice = prices[prices.length - 1] ?? item.price;
   const periodChange = lastPrice - firstPrice;
   const periodChangePercent = firstPrice !== 0 ? (periodChange / firstPrice) * 100 : 0;
-
-  const isPositive = periodChangePercent > 0;
-  const isNeutral = periodChangePercent === 0;
-  const colorClass = isNeutral ? 'text-muted' : isPositive ? 'text-positive' : 'text-negative';
-  const chartColor = isNeutral ? '#8b949e' : isPositive ? 'var(--color-positive)' : 'var(--color-negative)';
-
-  const minPrice = data.length > 0 ? Math.min(...data.map(d => d.price)) : 0;
-  const maxPrice = data.length > 0 ? Math.max(...data.map(d => d.price)) : 0;
+  const minPrice = prices.length ? Math.min(...prices) : 0;
+  const maxPrice = prices.length ? Math.max(...prices) : 0;
   const padding = (maxPrice - minPrice) * 0.1 || maxPrice * 0.01;
 
-  return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onClick={onClose}>
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+  const positive = periodChangePercent > 0;
+  const neutral = periodChangePercent === 0;
+  const changeColor = neutral ? 'text-fg-muted' : positive ? 'text-positive' : 'text-negative';
+  const chartColor = neutral ? 'var(--color-fg-dim)' : positive ? 'var(--color-positive)' : 'var(--color-negative)';
+  const TrendIcon = neutral ? Minus : positive ? TrendingUp : TrendingDown;
 
-      {/* Modal */}
+  const stats: Array<{ label: string; value: string }> = [
+    { label: 'Apertura', value: formatPrice(firstPrice, item.category) },
+    { label: 'Min', value: formatPrice(minPrice, item.category) },
+    { label: 'Max', value: formatPrice(maxPrice, item.category) },
+  ];
+
+  // Il portale su document.body evita che la modale resti intrappolata nello stacking context
+  // creato dall'aside sticky (position: sticky genera un nuovo stacking context che copre lo z-index).
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="absolute inset-0 bg-bg/70 backdrop-blur-sm" />
+
       <div
-        className="relative bg-card-bg border border-border-color rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-auto animate-fade-in"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="chart-title"
+        className="relative bg-surface border border-border rounded-md w-full max-w-2xl max-h-[90vh] overflow-auto animate-fade-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-start justify-between p-5 pb-3">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-medium text-muted uppercase tracking-wider">
-                {categoryLabels[item.category]}
-              </span>
-              <span className="text-[10px] text-muted font-mono">{item.symbol}</span>
-            </div>
-            <h3 className="text-xl font-bold text-foreground">{item.name}</h3>
-            <div className="flex items-center gap-3 mt-2">
-              <span className="text-2xl font-bold text-foreground font-mono">
+            <p className="label-mono mb-1.5">
+              {CATEGORY_LABELS[item.category]} · {item.symbol}
+            </p>
+            <h3 id="chart-title" className="text-lg font-semibold">{item.name}</h3>
+            <div className="flex items-baseline gap-3 mt-2">
+              <span className="font-mono text-[28px] font-semibold tabular-nums leading-none">
                 {formatPrice(item.price, item.category)}
               </span>
-              <div className={`flex items-center gap-1 ${colorClass}`}>
-                {isNeutral ? <Minus size={16} /> : isPositive ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
-                <span className="text-sm font-semibold font-mono">
-                  {isPositive ? '+' : ''}{periodChangePercent.toFixed(2)}%
-                </span>
-                <span className="text-xs text-muted">
-                  ({isPositive ? '+' : ''}{periodChange.toFixed(2)})
-                </span>
-              </div>
+              <span className={`flex items-center gap-1 font-mono text-sm tabular-nums ${changeColor}`}>
+                <TrendIcon size={14} />
+                {formatPercent(periodChangePercent)}
+                <span className="text-fg-dim text-xs">({formatChange(periodChange, item.category)})</span>
+              </span>
             </div>
           </div>
           <button
+            ref={closeRef}
+            type="button"
             onClick={onClose}
-            className="p-2 rounded-lg hover:bg-border-color/30 transition-colors text-muted hover:text-foreground"
+            aria-label="Chiudi"
+            className="p-2 rounded-md text-fg-muted hover:text-fg hover:bg-surface-2 transition-colors"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* Period tabs */}
-        <div className="flex gap-1 px-5 mb-4">
-          {(Object.keys(periodLabels) as Period[]).map((p) => (
-            <button
-              key={p}
-              onClick={() => setPeriod(p)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors ${
-                period === p
-                  ? 'bg-accent text-white'
-                  : 'bg-border-color/20 text-muted hover:text-foreground hover:bg-border-color/40'
-              }`}
-            >
-              {periodLabels[p]}
-            </button>
-          ))}
+        {/* Tabs periodo */}
+        <div role="tablist" aria-label="Periodo" className="flex gap-1 px-5 mb-4 border-b border-border">
+          {PERIODS.map((p) => {
+            const active = period === p.value;
+            return (
+              <button
+                key={p.value}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setPeriod(p.value)}
+                className={`px-3 py-2 font-mono text-[11px] uppercase tracking-wider border-b-2 -mb-px transition-colors ${
+                  active ? 'text-fg border-accent' : 'text-fg-dim border-transparent hover:text-fg-muted'
+                }`}
+              >
+                {p.label}
+              </button>
+            );
+          })}
         </div>
 
-        {/* Chart */}
-        <div className="px-5 pb-5">
+        {/* Grafico */}
+        <div className="px-5">
           <div className="h-64 sm:h-72">
             {loading ? (
-              <div className="w-full h-full bg-skeleton/30 rounded-xl animate-pulse" />
+              <div className="w-full h-full bg-skeleton/60 rounded-md animate-pulse" />
             ) : data.length === 0 ? (
-              <div className="w-full h-full flex items-center justify-center text-muted text-sm">
+              <div className="w-full h-full flex items-center justify-center font-mono text-xs text-fg-dim">
                 Dati non disponibili per questo periodo
               </div>
             ) : (
@@ -159,24 +172,25 @@ export default function MarketChartModal({ item, onClose }: MarketChartModalProp
                 <AreaChart data={data} margin={{ top: 5, right: 5, left: 5, bottom: 0 }}>
                   <defs>
                     <linearGradient id={`gradient-${item.symbol}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={chartColor} stopOpacity={0.3} />
+                      <stop offset="5%" stopColor={chartColor} stopOpacity={0.25} />
                       <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
                     </linearGradient>
                   </defs>
+                  <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="2 4" />
                   <XAxis
                     dataKey="date"
                     tickFormatter={(v) => formatDateLabel(v, period)}
-                    tick={{ fill: 'var(--color-muted)', fontSize: 11 }}
+                    tick={{ fill: 'var(--color-fg-dim)', fontSize: 11, fontFamily: 'var(--font-mono)' }}
                     axisLine={false}
                     tickLine={false}
                     interval="preserveStartEnd"
                   />
                   <YAxis
                     domain={[minPrice - padding, maxPrice + padding]}
-                    tick={{ fill: 'var(--color-muted)', fontSize: 11 }}
+                    tick={{ fill: 'var(--color-fg-dim)', fontSize: 11, fontFamily: 'var(--font-mono)' }}
                     axisLine={false}
                     tickLine={false}
-                    tickFormatter={(v) => item.category === 'currency' ? v.toFixed(3) : v.toLocaleString()}
+                    tickFormatter={(v) => (item.category === 'currency' ? v.toFixed(3) : v.toLocaleString('it-IT'))}
                     width={65}
                   />
                   <Tooltip
@@ -184,26 +198,26 @@ export default function MarketChartModal({ item, onClose }: MarketChartModalProp
                       if (!active || !payload?.length) return null;
                       const point = payload[0].payload as HistoryPoint;
                       return (
-                        <div className="bg-card-bg border border-border-color rounded-lg px-3 py-2 shadow-lg">
-                          <p className="text-[11px] text-muted mb-1">
+                        <div className="bg-surface-2 border border-border rounded-md px-3 py-2">
+                          <p className="font-mono text-[11px] text-fg-dim mb-1">
                             {new Date(point.date).toLocaleString('it-IT', {
                               day: 'numeric', month: 'short', year: 'numeric',
                               hour: '2-digit', minute: '2-digit',
                             })}
                           </p>
-                          <p className="text-sm font-bold text-foreground font-mono">
+                          <p className="font-mono text-sm font-semibold tabular-nums">
                             {formatPrice(point.price, item.category)}
                           </p>
                         </div>
                       );
                     }}
-                    cursor={{ stroke: 'var(--color-border-color)', strokeDasharray: '4 4' }}
+                    cursor={{ stroke: 'var(--color-border-strong)', strokeDasharray: '4 4' }}
                   />
                   <Area
                     type="monotone"
                     dataKey="price"
                     stroke={chartColor}
-                    strokeWidth={2}
+                    strokeWidth={1.5}
                     fillOpacity={1}
                     fill={`url(#gradient-${item.symbol})`}
                   />
@@ -212,7 +226,18 @@ export default function MarketChartModal({ item, onClose }: MarketChartModalProp
             )}
           </div>
         </div>
+
+        {/* Stats periodo */}
+        <div className="grid grid-cols-3 gap-px bg-border mx-5 mb-5 mt-4 rounded-md overflow-hidden border border-border">
+          {stats.map((s) => (
+            <div key={s.label} className="bg-surface px-3 py-2.5">
+              <p className="label-mono mb-1">{s.label}</p>
+              <p className="font-mono text-sm tabular-nums">{loading || data.length === 0 ? '—' : s.value}</p>
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

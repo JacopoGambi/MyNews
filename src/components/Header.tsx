@@ -1,5 +1,8 @@
 'use client';
 import Image from 'next/image';
+import { formatTime } from '@/lib/format';
+import LiveClock from './LiveClock';
+import MarketStatus from './MarketStatus';
 
 interface HeaderProps {
   lastUpdated: string | null;
@@ -7,47 +10,30 @@ interface HeaderProps {
 }
 
 export default function Header({ lastUpdated, isDemo }: HeaderProps) {
-  const formatTime = (iso: string) => {
-    const d = new Date(iso);
-    return d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
-  };
-
-  const today = new Date().toLocaleDateString('it-IT', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-
   return (
-    <header className="sticky top-0 z-50 bg-main-bg/80 backdrop-blur-xl border-b border-border-color">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <Image src="/favicon.ico" alt="My News" width={28} height={28} />
-            <div>
-              <h1 className="text-xl font-bold tracking-tight text-foreground">My News</h1>
-              <p className="text-[11px] text-muted -mt-0.5">by Jacopo Gambi — Decisioni informate, ogni giorno</p>
-            </div>
+    <header className="bg-surface/90 backdrop-blur border-b border-border">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 h-[52px] flex items-center justify-between gap-4">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Image src="/favicon.ico" alt="" width={24} height={24} />
+          <div className="min-w-0">
+            <h1 className="font-mono text-sm font-semibold tracking-[0.12em] leading-none">MY NEWS</h1>
+            <p className="hidden sm:block text-[11px] text-fg-dim leading-none mt-1 truncate">
+              by Jacopo Gambi — Decisioni informate, ogni giorno
+            </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3 sm:gap-4">
-          <div className="text-right hidden sm:block">
-            <p className="text-xs text-muted capitalize">{today}</p>
-            <div className="flex items-center gap-1.5 justify-end">
-              {lastUpdated && (
-                <>
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                  <span className="text-xs text-muted">
-                    Aggiornato: {formatTime(lastUpdated)}
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
+          <MarketStatus />
+          <LiveClock />
+          {lastUpdated && (
+            <span className="hidden sm:flex items-center gap-1.5 font-mono text-[11px] text-fg-dim">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" aria-hidden="true" />
+              LIVE {formatTime(lastUpdated)}
+            </span>
+          )}
           {isDemo && (
-            <span className="px-2 py-0.5 text-[10px] font-semibold bg-amber-500/20 text-amber-400 rounded-full border border-amber-500/15">
+            <span className="px-1.5 py-0.5 font-mono text-[10px] font-semibold rounded-sm bg-accent/15 text-accent border border-accent/30">
               DEMO
             </span>
           )}
